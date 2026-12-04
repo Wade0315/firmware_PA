@@ -91,7 +91,6 @@ void player_task(void *task_arg)
         .state = PLAYER_STATE_READY,
         .next_frame = 0,
     };
-
     /* TODO 2: Implement the event-driven playback loop.
      *
      * - READY/PAUSED: block on xQueueReceive with portMAX_DELAY.
@@ -110,8 +109,43 @@ void player_task(void *task_arg)
      * - Only this task may change player or playback timing. No busy waiting
      *   and no unconditional 500 ms delay that blocks event processing.
      */
-    (void)event_queue;
-    (void)player;
-    ESP_LOGW("PLAYER", "TODO 2 is not implemented; deleting placeholder task.");
-    vTaskDelete(NULL); /* Replace with the task loop; tasks must not return. */
+
+    player_event_t received_event;
+    player_state_t curr_state;
+    TickType_t curr_time = 0;
+    TickType_t play_time = 0;
+    TickType_t past_time = 0;
+    for (;;)
+    {
+        curr_state = player.state;
+        switch (curr_state)
+        {
+        case PLAYER_STATE_READY:
+        case PLAYER_STATE_PAUSED:
+            if (xQueueReceive(event_queue, &received_event, portMAX_DELAY) == pdTRUE && player_handle_event(&player, received_event))
+            {
+                printf("[PLAYER] %s -> %s\n", player_state_name(curr_state), player_state_name(player.state));
+                if (player.state == PLAYER_STATE_PLAYING)
+                {
+                    printf("Playing frame %" PRIu32 "\n", player.next_frame++);
+                    play_time = xTaskGetTickCount();
+                }
+            }
+            break;
+        case PLAYER_STATE_PLAYING:
+            curr_time = xTaskGetTickCount();
+            past_time = curr_time - play_time;
+            if (curr_time - play_time >= pdMS_TO_TICKS(APP_FRAME_INTERVAL_MS))
+            {
+                printf("Playing frame %" PRIu32 "\n", player.next_frame++);
+                play_time = curr_time;
+                break;
+            }
+            if (xQueueReceive(event_queue, &received_event, pdMS_TO_TICKS(APP_FRAME_INTERVAL_MS) - past_time) == pdTRUE && player_handle_event(&player, received_event))
+            {
+                printf("[PLAYER] %s -> %s\n", player_state_name(curr_state), player_state_name(player.state));
+            }
+            break;
+        }
+    }
 }
