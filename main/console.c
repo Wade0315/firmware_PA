@@ -89,7 +89,7 @@ void console_task(void *task_arg)
                      * - Do not change player state or frame index here.
                      * - Remove the placeholder message after implementing.
                      */
-                    if (!xQueueSend(event_queue, &event, pdMS_TO_TICKS(APP_CONSOLE_IDLE_DELAY_MS)))
+                    if (xQueueSend(event_queue, &event, pdMS_TO_TICKS(100)) != pdTRUE)
                     {
                         puts("[CONSOLE] Event queue full. Failure after a finite timeout.");
                     }
