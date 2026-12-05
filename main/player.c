@@ -135,7 +135,7 @@ void player_task(void *task_arg)
         case PLAYER_STATE_PLAYING:
             curr_time = xTaskGetTickCount();
             past_time = curr_time - play_time;
-            if (curr_time - play_time >= pdMS_TO_TICKS(APP_FRAME_INTERVAL_MS))
+            if (past_time >= pdMS_TO_TICKS(APP_FRAME_INTERVAL_MS))
             {
                 printf("Playing frame %" PRIu32 "\n", player.next_frame++);
                 play_time = curr_time;
